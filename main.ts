@@ -11,7 +11,7 @@
 // /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync, readFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
@@ -53,9 +53,13 @@ if (width > 1024 || height > 1024) throw new Error('entry.png is over 1024 by 10
 
 const dest = join(outDir, 'entry.png');
 copyFileSync(src, dest);
-// Verify the written file, not just its size: same bytes, same format.
+// The copy keeps the source's read-only mode in the grader's sandbox, so
+// make the output writable before anything downstream touches it.
+chmodSync(dest, 0o644);
+// Verify the written file byte for byte, not just by size and format: a
+// same-length file in the same format could still be a different picture.
 const written = readFileSync(dest);
-if (written.length !== data.length || detectFormat(written) !== format) {
+if (!written.equals(data) || imageSize(written, format).join('x') !== `${width}x${height}`) {
   throw new Error('output does not match the source image');
 }
 console.log(`entry.png written: ${format}, ${width}x${height}, ${data.length} bytes`);
